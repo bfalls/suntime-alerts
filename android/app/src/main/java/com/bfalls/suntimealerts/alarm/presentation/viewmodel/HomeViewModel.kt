@@ -65,6 +65,7 @@ class HomeViewModel(
         val now: ZonedDateTime = ZonedDateTime.now(ZoneId.systemDefault()),
         val skyInfoMetrics: SkyInfoMetrics? = null,
         val skyBodySize: SkyBodySize = SkyBodySize.SMALL,
+        val showRotatingSkyInfo: Boolean = true,
         val timeFormat24h: Boolean = true,
         val alarmReadiness: AlarmReadiness? = null,
         val error: String? = null
@@ -196,6 +197,7 @@ class HomeViewModel(
                     sunriseTimeText = formatTime(placeholderSunTimes.sunrise, settings.timeFormat24h),
                     sunsetTimeText = formatTime(placeholderSunTimes.sunset, settings.timeFormat24h),
                     skyBodySize = settings.skyBodySize,
+                    showRotatingSkyInfo = settings.showRotatingSkyInfo,
                     timeFormat24h = settings.timeFormat24h
                 )
             }
@@ -283,6 +285,7 @@ class HomeViewModel(
                 moonIsWaxing = moonPhase.isWaxing,
                 moonLitDirectionRadians = moonLitDirectionRadians,
                 skyBodySize = resolvedSettings.skyBodySize,
+                showRotatingSkyInfo = resolvedSettings.showRotatingSkyInfo,
                 timeFormat24h = resolvedSettings.timeFormat24h,
                 now = now,
                 skyInfoMetrics = metrics,

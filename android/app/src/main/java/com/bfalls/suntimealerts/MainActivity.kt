@@ -458,7 +458,7 @@ class MainActivity : ComponentActivity() {
                             onLocationUpdated = {
                                 homeViewModel.refresh()
                             },
-                            onSkyBodySizeUpdated = {
+                            onBannerDisplayUpdated = {
                                 homeViewModel.refresh()
                             }
                         )

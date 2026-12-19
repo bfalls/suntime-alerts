@@ -10,6 +10,7 @@ import com.bfalls.suntimealerts.alarm.domain.service.SkyBackgroundModel
 import com.bfalls.suntimealerts.alarm.domain.service.SkyBackgroundSpec
 import com.bfalls.suntimealerts.alarm.domain.service.SunArcPositionCalculator
 import com.bfalls.suntimealerts.alarm.domain.service.SunXY
+import com.bfalls.suntimealerts.alarm.presentation.ui.SkyEventCountdown
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Dimension
@@ -59,6 +60,9 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.pow
+
+internal const val COUNTDOWN_STRIP_HEIGHT = 32
 
 internal data class PreviewState(
     val now: ZonedDateTime,
@@ -359,7 +363,8 @@ internal class SkyBannerPanel : JPanel() {
             metrics?.let { infoOverlay.update(it, System.nanoTime() / 1_000_000) }
             getAccessibleContext().accessibleDescription = metrics?.let {
                 "Sky view facing ${it.today.skyFacingMode.directionName}. " +
-                    com.bfalls.suntimealerts.alarm.presentation.ui.SkyInfoMessages.forMetrics(it).joinToString(". ") { message -> message.text }
+                    com.bfalls.suntimealerts.alarm.presentation.ui.SkyInfoMessages.forMetrics(it).joinToString(". ") { message -> message.text } +
+                    ". " + SkyEventCountdown.text(it)
             }
             repaint()
         }
@@ -378,12 +383,13 @@ internal class SkyBannerPanel : JPanel() {
     }
 
     init {
-        preferredSize = Dimension(860, 220)
+        preferredSize = Dimension(860, 220 + COUNTDOWN_STRIP_HEIGHT)
         background = Color(0xE8EEF7)
         border = BorderFactory.createEmptyBorder(12, 12, 12, 12)
         addMouseListener(object : MouseAdapter() {
             override fun mouseClicked(event: MouseEvent) {
-                if (SwingUtilities.isLeftMouseButton(event) && event.y >= height - 48) {
+                val skyHeight = height - COUNTDOWN_STRIP_HEIGHT
+                if (SwingUtilities.isLeftMouseButton(event) && event.y in (skyHeight - 48) until skyHeight) {
                     metrics?.let { onOpenAdvancedInfo?.invoke(it) }
                 }
             }
@@ -407,7 +413,7 @@ internal class SkyBannerPanel : JPanel() {
         }
 
         val width = width.toFloat()
-        val height = height.toFloat()
+        val height = (height - COUNTDOWN_STRIP_HEIGHT).coerceAtLeast(1).toFloat()
         val infoMetrics = requireNotNull(metrics)
         val sunTimes = infoMetrics.today
         val moonWindow = infoMetrics.moonWindow
@@ -514,7 +520,8 @@ internal class SkyBannerPanel : JPanel() {
             42
         )
         drawSkyFacingIndicator(g, sunTimes.skyFacingMode)
-        infoOverlay.paint(g, this.width, this.height, previewState.infoIconCircleEnabled, System.nanoTime() / 1_000_000)
+        infoOverlay.paint(g, this.width, height.roundToInt(), previewState.infoIconCircleEnabled, System.nanoTime() / 1_000_000)
+        drawCountdownStrip(g, height.roundToInt(), skyBackground, infoMetrics)
         g.dispose()
     }
 
@@ -538,6 +545,25 @@ internal class SkyBannerPanel : JPanel() {
         val fontMetrics = g.fontMetrics
         g.drawString(mode.compassLetter, x - fontMetrics.stringWidth(mode.compassLetter) / 2,
             y + (fontMetrics.ascent - fontMetrics.descent) / 2)
+    }
+
+    private fun drawCountdownStrip(g: Graphics2D, top: Int, sky: SkyBackgroundSpec, metrics: SkyInfoMetrics) {
+        val background = Color(sky.gradientStops.first().color, true)
+        g.color = background
+        g.fillRect(0, top, width, COUNTDOWN_STRIP_HEIGHT)
+        // Match Android's contrasting text against the same upper-sky color.
+        fun linear(channel: Int): Double {
+            val value = channel / 255.0
+            return if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)
+        }
+        val luminance = 0.2126 * linear(background.red) + 0.7152 * linear(background.green) + 0.0722 * linear(background.blue)
+        g.color = if (luminance > 0.179) Color.BLACK else Color.WHITE
+        g.font = Font("SansSerif", Font.PLAIN, 12)
+        val text = SkyEventCountdown.text(metrics)
+        val fontMetrics = g.fontMetrics
+        val x = (width - fontMetrics.stringWidth(text)) / 2
+        val baseline = top + (COUNTDOWN_STRIP_HEIGHT - fontMetrics.height) / 2 + fontMetrics.ascent
+        g.drawString(text, x, baseline)
     }
 
     private fun drawBackground(

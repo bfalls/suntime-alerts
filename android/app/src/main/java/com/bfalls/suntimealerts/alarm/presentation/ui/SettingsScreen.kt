@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.Switch
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
@@ -72,7 +74,7 @@ fun SettingsScreen(
     viewModel: SettingsViewModel,
     onBack: () -> Unit,
     onLocationUpdated: () -> Unit,
-    onSkyBodySizeUpdated: () -> Unit
+    onBannerDisplayUpdated: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -338,7 +340,24 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("Banner display size", fontWeight = FontWeight.SemiBold)
+                        Text("Banner display", fontWeight = FontWeight.SemiBold)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().toggleable(
+                                value = state.showRotatingSkyInfo,
+                                role = Role.Switch,
+                                onValueChange = { show ->
+                                    viewModel.updateShowRotatingSkyInfo(show, onBannerDisplayUpdated)
+                                }
+                            ).padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                Text("Rotating sky information")
+                                Text("Show changing Sun and Moon facts in the banner", style = MaterialTheme.typography.bodySmall)
+                            }
+                            Switch(checked = state.showRotatingSkyInfo, onCheckedChange = null)
+                        }
+                        Text("Sun and Moon size", style = MaterialTheme.typography.titleSmall)
                         val options = listOf(
                             SkyBodySize.SMALL to "Small",
                             SkyBodySize.MEDIUM to "Medium",
@@ -352,7 +371,7 @@ fun SettingsScreen(
                                         role = Role.RadioButton,
                                         onClick = {
                                             viewModel.updateSkyBodySize(size) {
-                                                onSkyBodySizeUpdated()
+                                                onBannerDisplayUpdated()
                                             }
                                         }
                                     )
@@ -363,7 +382,7 @@ fun SettingsScreen(
                                     selected = state.skyBodySize == size,
                                     onClick = {
                                         viewModel.updateSkyBodySize(size) {
-                                            onSkyBodySizeUpdated()
+                                            onBannerDisplayUpdated()
                                         }
                                     }
                                 )

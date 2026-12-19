@@ -28,6 +28,7 @@ data class SettingsUiState(
     val isLoading: Boolean = true,
     val locationState: LocationPickerUiState = LocationPickerUiState(),
     val skyBodySize: SkyBodySize = SkyBodySize.SMALL,
+    val showRotatingSkyInfo: Boolean = true,
     val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val alarmReadiness: AlarmReadiness? = null,
     val isSavingLocation: Boolean = false,
@@ -74,6 +75,7 @@ class SettingsViewModel(
                 isCityDataReady = false
             ),
             skyBodySize = settings.skyBodySize,
+            showRotatingSkyInfo = settings.showRotatingSkyInfo,
             appThemeMode = settings.appThemeMode,
             alarmReadiness = alarmReadinessProvider.readiness()
         )
@@ -275,6 +277,15 @@ class SettingsViewModel(
             val settings = settingsStore.load().copy(skyBodySize = size)
             settingsStore.save(settings)
             _state.update { current -> current.copy(skyBodySize = size) }
+            onSaved()
+        }
+    }
+
+    fun updateShowRotatingSkyInfo(show: Boolean, onSaved: () -> Unit = {}) {
+        viewModelScope.launch {
+            val settings = settingsStore.load().copy(showRotatingSkyInfo = show)
+            settingsStore.save(settings)
+            _state.update { it.copy(showRotatingSkyInfo = show) }
             onSaved()
         }
     }

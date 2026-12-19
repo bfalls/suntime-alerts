@@ -50,6 +50,21 @@ class SkyDashboardDialogTest {
     private val afternoon = ZonedDateTime.of(2026, 10, 4, 15, 1, 0, 0, ZoneId.of("America/Boise"))
 
     @Test
+    fun hidingRotatingInfoReclaimsItsHeightAndKeepsDetailsAvailable() {
+        val showInfo = mutableStateOf(true)
+        showHome(mutableStateOf(SkyInfoCalculator().calculate(afternoon, coordinate)), showInfo = showInfo)
+        val before = rule.onNodeWithTag("sky_event_strip").getUnclippedBoundsInRoot().top.value
+        rule.runOnIdle { showInfo.value = false }
+        rule.onNodeWithTag("sky_info_overlay").assertDoesNotExist()
+        val after = rule.onNodeWithTag("sky_event_strip").getUnclippedBoundsInRoot().top.value
+        assertTrue("Hiding the rotating row should reclaim 48 dp", abs(before - after - 48f) <= 1f)
+        open()
+        rule.onNodeWithContentDescription("Close sky information").performClick()
+        rule.runOnIdle { showInfo.value = true }
+        rule.onNodeWithTag("sky_info_overlay").assertIsDisplayed()
+    }
+
+    @Test
     fun bannerOpensDashboardAndOnlyOutsideBackOrCloseDismissIt() {
         showHome(mutableStateOf(SkyInfoCalculator().calculate(afternoon, coordinate)))
         open()
@@ -186,7 +201,7 @@ class SkyDashboardDialogTest {
     }
 
     private fun open() {
-        rule.onNodeWithTag("sky_info_overlay").performClick()
+        rule.onNodeWithTag("sky_details_button").performClick()
         rule.onNodeWithText("Today's sky").assertIsDisplayed()
     }
 
@@ -195,7 +210,7 @@ class SkyDashboardDialogTest {
         File(rule.activity.getExternalFilesDir(null), filename).outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun showHome(metrics: MutableState<SkyInfoMetrics>, dark: MutableState<Boolean> = mutableStateOf(false), fontScale: Float = 1f, stored24h: Boolean = false) {
+    private fun showHome(metrics: MutableState<SkyInfoMetrics>, dark: MutableState<Boolean> = mutableStateOf(false), fontScale: Float = 1f, stored24h: Boolean = false, showInfo: MutableState<Boolean> = mutableStateOf(true)) {
         rule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
@@ -205,6 +220,7 @@ class SkyDashboardDialogTest {
                         state = HomeViewModel.State(isLoading = false, coordinateUsed = current.coordinate,
                             sunriseTime = current.today.sunrise, sunsetTime = current.today.sunset,
                             now = current.now, skyInfoMetrics = current, timeFormat24h = stored24h,
+                            showRotatingSkyInfo = showInfo.value,
                             moonRiseTime = current.moonWindow.rise, moonSetTime = current.moonWindow.set,
                             moonMaxAltDeg = current.moonWindow.maxAltDeg,
                             moonIllumination01 = current.moonPhase.illumination01, moonIsWaxing = current.moonPhase.isWaxing),

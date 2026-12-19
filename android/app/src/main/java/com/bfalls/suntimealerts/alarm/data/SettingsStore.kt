@@ -42,6 +42,7 @@ class SettingsStore(private val context: Context) : SettingsRepository {
     private val onboarding = booleanPreferencesKey("onboarding")
     private val alarmsJson = stringPreferencesKey("alarms_json")
     private val skyBodySize = stringPreferencesKey("sky_body_size")
+    private val showRotatingSkyInfo = booleanPreferencesKey("show_rotating_sky_info")
     private val appThemeMode = stringPreferencesKey("app_theme_mode")
     private val gson = Gson()
 
@@ -92,6 +93,7 @@ class SettingsStore(private val context: Context) : SettingsRepository {
             timeFormat24h = prefs[time24h] ?: true,
             onboardingComplete = prefs[onboarding] ?: false,
             alarms = alarms,
+            showRotatingSkyInfo = prefs[showRotatingSkyInfo] ?: true,
             skyBodySize = prefs[skyBodySize]?.let { stored ->
                 runCatching { SkyBodySize.valueOf(stored) }.getOrDefault(SkyBodySize.SMALL)
             } ?: SkyBodySize.SMALL,
@@ -125,6 +127,7 @@ class SettingsStore(private val context: Context) : SettingsRepository {
             }
             prefs[alarmsJson] = gson.toJson(settings.alarms)
             prefs[skyBodySize] = settings.skyBodySize.name
+            prefs[showRotatingSkyInfo] = settings.showRotatingSkyInfo
             prefs[appThemeMode] = settings.appThemeMode.name
         }
     }

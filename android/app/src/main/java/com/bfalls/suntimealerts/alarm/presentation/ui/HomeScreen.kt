@@ -176,6 +176,20 @@ fun HomeScreen(
     val state by viewModel.state.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
 
+    val nextSolarEvent = state.skyInfoMetrics?.let { metrics ->
+        listOfNotNull(metrics.nextSunrise, metrics.nextSunset).minByOrNull { it.toInstant() }
+    }
+    // Switch at the event itself, even when it falls between minute ticks.
+    LaunchedEffect(nextSolarEvent, lifecycleOwner) {
+        if (nextSolarEvent != null) {
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val remaining = Duration.between(ZonedDateTime.now(), nextSolarEvent).toMillis()
+                if (remaining > 0) delay(remaining + 1)
+                viewModel.updateClock()
+            }
+        }
+    }
+
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.refresh()
@@ -281,6 +295,7 @@ fun HomeScreenContent(
                     sunTimesResolved = readyToRender,
                     now = state.now,
                     skyBodySize = state.skyBodySize,
+                    showRotatingSkyInfo = state.showRotatingSkyInfo,
                     onOpenSettings = onOpenSettings,
                     skyInfoMetrics = state.skyInfoMetrics,
                     onOpenAdvancedInfo = { metrics ->
@@ -1173,55 +1188,63 @@ private fun SkyTopBar(
     skyBodySize: SkyBodySize,
     onOpenSettings: () -> Unit,
     skyInfoMetrics: SkyInfoMetrics?,
+    showRotatingSkyInfo: Boolean,
     onOpenAdvancedInfo: ((SkyInfoMetrics) -> Unit)?
 ) {
     val skyFacingMode = skyInfoMetrics?.today?.skyFacingMode
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(200.dp)
-            .testTag("sky_top_bar")
-    ) {
-        SkyAppBarBackground(
-            sunrise = sunrise,
-            sunset = sunset,
-            moonRise = moonRise,
-            moonSet = moonSet,
-            moonMaxAltDeg = moonMaxAltDeg,
-            moonIllumination01 = moonIllumination01,
-            moonIsWaxing = moonIsWaxing,
-            moonLitDirectionRadians = moonLitDirectionRadians,
-            coordinateUsed = coordinateUsed,
-            sunTimesResolved = sunTimesResolved,
-            now = now,
-            skyBodySize = skyBodySize,
-            skyFacingMode = skyFacingMode ?: SkyFacingMode.SOUTH_FACING,
-            sunAltitudeDeg = skyInfoMetrics?.sunPosition?.altitudeDeg,
+    Column(Modifier.fillMaxWidth()) {
+        Box(
             modifier = Modifier
-                .matchParentSize()
-                .testTag("sky_appbar_background")
-        )
-        TopAppBar(
-            title = { Text("Suntime Alerts") },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent,
-                titleContentColor = Color.White,
-                actionIconContentColor = Color.White
-            ),
-            actions = {
-                skyFacingMode?.let { SkyFacingIndicator(it) }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                .fillMaxWidth()
+                .height(if (showRotatingSkyInfo) 200.dp else 152.dp)
+                .testTag("sky_top_bar")
+        ) {
+            SkyAppBarBackground(
+                sunrise = sunrise,
+                sunset = sunset,
+                moonRise = moonRise,
+                moonSet = moonSet,
+                moonMaxAltDeg = moonMaxAltDeg,
+                moonIllumination01 = moonIllumination01,
+                moonIsWaxing = moonIsWaxing,
+                moonLitDirectionRadians = moonLitDirectionRadians,
+                coordinateUsed = coordinateUsed,
+                sunTimesResolved = sunTimesResolved,
+                now = now,
+                skyBodySize = skyBodySize,
+                skyFacingMode = skyFacingMode ?: SkyFacingMode.SOUTH_FACING,
+                sunAltitudeDeg = skyInfoMetrics?.sunPosition?.altitudeDeg,
+                modifier = Modifier
+                    .matchParentSize()
+                    .testTag("sky_appbar_background")
+            )
+            TopAppBar(
+                title = { Text("Suntime Alerts") },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                    titleContentColor = Color.White,
+                    actionIconContentColor = Color.White
+                ),
+                actions = {
+                    skyFacingMode?.let { SkyFacingIndicator(it) }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                    }
+                }
+            )
+            skyInfoMetrics?.let { metrics ->
+                if (showRotatingSkyInfo) {
+                    SkyInfoOverlay(
+                        metrics = metrics,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        onOpenAdvancedInfo = onOpenAdvancedInfo
+                    )
                 }
             }
-        )
+        }
         skyInfoMetrics?.let { metrics ->
-            SkyInfoOverlay(
-                metrics = metrics,
-                modifier = Modifier.align(Alignment.BottomCenter),
-                onOpenAdvancedInfo = onOpenAdvancedInfo
-            )
+            SkyEventStrip(metrics, onOpenAdvancedInfo)
         }
     }
 }

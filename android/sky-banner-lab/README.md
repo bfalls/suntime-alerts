@@ -13,6 +13,7 @@ This utility reuses the app's existing sky calculation code from:
 - `com.bfalls.suntimealerts.alarm.domain.model`
 - `com.bfalls.suntimealerts.alarm.domain.service`
 - `SkyInfoMessages.kt` (platform-neutral message selection, wording, colors, and fade/rotation timing)
+- `SkyEventCountdown.kt` (shared sunrise/sunset duration text and event selection)
 
 Use the controls to set:
 
@@ -31,10 +32,14 @@ The preview renders only the sky banner so you can manually inspect future dates
 The banner also displays the same context-dependent information as Android Home:
 two to five blurbs for dawn, daylight, evening twilight, or night, rotating every
 eight seconds with a fade. The single line overlays the existing terrain.
+Below it, a compact 32 px strip shows the duration until sunrise or sunset,
+switching to the next event when one is reached. Its background uses the same
+upper-sky color and contrasting text as Android Home. The strip adds height below
+the existing 220 px sky preview, preserving the sky and rotating overlay space.
 
 - Keep **Advance preview time** off to hold your selected date/time while the
   messages rotate. Enable it to run the clock forward from that selection and
-  watch countdowns and periods change.
+  watch the persistent countdown, rotating messages, and periods change.
 - Toggle **Category icon circles** to compare the colored native outline icons
   with and without their dark background circles.
 - Date/time, zone, and coordinate controls update the shared metric snapshot.

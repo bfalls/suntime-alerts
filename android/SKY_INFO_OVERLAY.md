@@ -1,6 +1,9 @@
 # Sky information overlay
 
-The Android Home banner keeps its 200 dp height and existing terrain geometry.
+The Android Home banner is 200 dp high with rotating information enabled.
+Settings > Banner display > Rotating sky information controls the row and defaults
+to enabled for both new and existing installations. Disabling it removes the row
+and reduces the banner to 152 dp, moving the countdown and content below up 48 dp.
 A 48 dp row overlays the foreground with one white text line and a colored
 outlined category icon in a 28 dp dark circle. `showIconCircle` can disable the
 circle without changing the layout.
@@ -45,9 +48,18 @@ reuse the existing calculator so the banner and alarm times agree.
 
 ## Advanced dashboard
 
-Home opens `SkyDashboardDialog` when the banner information row is tapped.
-A small chevron and the normal tap ripple indicate that more information is
-available. The banner and terrain retain their original dimensions.
+Home opens `SkyDashboardDialog` through a persistent **Sun & Moon details** button
+in a new strip below the banner. Tapping the rotating row also continues to open
+the dashboard, without a chevron on that row.
+
+The strip shows the duration until the next sunrise or sunset, switching at each
+event. Minutes round up so the last minute never displays zero. Elapsed time
+handles midnight and DST; missing polar events show an explicit fallback. Its
+background follows the upper sky color from `SkyBackgroundModel`, animating color
+changes over one second, with contrasting text. At widths of at least 440 dp
+adjusted for font scale, countdown and details share a row. On smaller screens or
+with larger text, the button sits below the countdown. The button retains a
+48 dp minimum touch height.
 
 The floating panel is limited to 85% of available screen height. Its header
 and Close button remain fixed while the dashboard scrolls. Tapping outside,
@@ -103,7 +115,11 @@ and unchanged banner height; it saves banner PNGs for the four periods in
 the test app's external files directory.
 
 `SkyDashboardDialogTest` checks opening from Home, all dismissal paths,
+reclaimed space and details access with rotating information hidden,
 inside taps, live updates with expanded groups, large text, and light/dark
 and polar rendering. It saves dashboard PNGs alongside the banner previews.
 Unit tests cover transit, full-day/DST timeline coverage, both photographic
 passes, adjoining nights, polar omissions, and dated 12/24-hour formatting.
+`SkyEventCountdownTest` checks both event boundaries, duration rounding, live
+minute changes, DST, midnight, and polar fallbacks. `SkyEventStripTest` checks
+compact, wide, and large-text arrangements and opening details with current metrics.

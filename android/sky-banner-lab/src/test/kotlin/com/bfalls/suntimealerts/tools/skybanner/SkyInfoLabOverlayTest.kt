@@ -2,6 +2,8 @@ package com.bfalls.suntimealerts.tools.skybanner
 
 import com.bfalls.suntimealerts.alarm.domain.model.Coordinate
 import com.bfalls.suntimealerts.alarm.domain.service.SkyInfoCalculator
+import com.bfalls.suntimealerts.alarm.domain.service.SkyBackgroundModel
+import com.bfalls.suntimealerts.alarm.presentation.ui.SkyEventCountdown
 import com.bfalls.suntimealerts.alarm.presentation.ui.SkyInfoMessages
 import com.bfalls.suntimealerts.alarm.presentation.ui.SkyInfoPresentation
 import java.awt.image.BufferedImage
@@ -68,7 +70,7 @@ class SkyInfoLabOverlayTest {
     }
 
     @Test
-    fun `renders four periods and circle option at existing lab banner size`() {
+    fun `renders four periods and circle option with countdown below the sky`() {
         val calculator = SkyInfoCalculator()
         val day = calculator.calculate(noon, coordinate).today
         val views = listOf(
@@ -81,20 +83,39 @@ class SkyInfoLabOverlayTest {
         SwingUtilities.invokeAndWait {
             views.forEach { (name, time) ->
                 val panel = SkyBannerPanel()
-                panel.setSize(860, 220)
+                panel.setSize(860, 252)
                 panel.state = PreviewState(time, coordinate)
-                assertEquals(220, panel.preferredSize.height)
-                assertEquals("Sky view facing south. " + SkyInfoMessages.forMetrics(panel.metrics!!).joinToString(". ") { it.text }, panel.accessibleContext.accessibleDescription)
-                val image = BufferedImage(860, 220, BufferedImage.TYPE_INT_ARGB)
+                assertEquals(252, panel.preferredSize.height)
+                val metrics = panel.metrics!!
+                val messages = SkyInfoMessages.forMetrics(metrics).joinToString(". ") { it.text }
+                assertEquals("Sky view facing south. $messages. ${SkyEventCountdown.text(metrics)}", panel.accessibleContext.accessibleDescription)
+                val image = BufferedImage(860, 252, BufferedImage.TYPE_INT_ARGB)
                 image.createGraphics().let { graphics -> panel.paint(graphics); graphics.dispose() }
+                val sky = SkyBackgroundModel.compute(metrics.sunPosition.altitudeDeg, metrics.today.sunrise != null && metrics.today.sunset != null)
+                assertEquals(sky.gradientStops.first().color, image.getRGB(4, 236), "Countdown should follow the sky palette")
                 ImageIO.write(image, "png", File(output, "lab-$name.png"))
                 panel.state = panel.state!!.copy(infoIconCircleEnabled = false)
-                val noCircle = BufferedImage(860, 220, BufferedImage.TYPE_INT_ARGB)
+                val noCircle = BufferedImage(860, 252, BufferedImage.TYPE_INT_ARGB)
                 noCircle.createGraphics().let { graphics -> panel.paint(graphics); graphics.dispose() }
                 // The toggle changes the icon background, preserving dimensions.
                 assertEquals(image.width, noCircle.width)
-                assertTrue(image.getRGB(0, 0, 860, 220, null, 0, 860).zip(noCircle.getRGB(0, 0, 860, 220, null, 0, 860).toList()).any { it.first != it.second })
+                assertTrue(image.getRGB(0, 0, 860, 252, null, 0, 860).zip(noCircle.getRGB(0, 0, 860, 252, null, 0, 860).toList()).any { it.first != it.second })
                 ImageIO.write(noCircle, "png", File(output, "lab-$name-no-circle.png"))
+            }
+        }
+    }
+
+    @Test
+    fun `preview clock switches the persistent countdown at sunrise and sunset`() {
+        val day = SkyInfoCalculator().calculate(noon, coordinate).today
+        SwingUtilities.invokeAndWait {
+            val panel = SkyBannerPanel()
+            listOf(day.sunrise!! to "sunrise", day.sunset!! to "sunset").forEach { (event, label) ->
+                panel.state = PreviewState(event.minusMinutes(1), coordinate)
+                assertTrue(panel.accessibleContext.accessibleDescription.endsWith("1 min until $label"))
+                panel.state = PreviewState(event, coordinate)
+                val next = if (label == "sunrise") "sunset" else "sunrise"
+                assertTrue(panel.accessibleContext.accessibleDescription.endsWith("until $next"))
             }
         }
     }

@@ -47,5 +47,6 @@ data class UserSettings(
     val onboardingComplete: Boolean,
     val alarms: List<SunAlarm> = emptyList(),
     val skyBodySize: SkyBodySize = SkyBodySize.SMALL,
+    val showRotatingSkyInfo: Boolean = true,
     val appThemeMode: AppThemeMode = AppThemeMode.SYSTEM
 )

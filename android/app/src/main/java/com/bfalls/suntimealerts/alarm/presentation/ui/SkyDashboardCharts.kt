@@ -4,6 +4,8 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -188,19 +190,36 @@ internal fun SkyPhotoWindowBars(metrics: SkyInfoMetrics, windows: List<PhotoLigh
     val span = Duration.between(start, end).toMillis().toDouble()
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
     val axisColor = MaterialTheme.colorScheme.onSurfaceVariant
-    listOf(true to "Morning", false to "Evening").forEach { (morning, label) ->
-        val pass = windows.filter { it.isMorning == morning }
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(60.dp))
-            Canvas(Modifier.weight(1f).height(18.dp).semantics { contentDescription = "$label photography windows. ${if (pass.isEmpty()) "No complete window" else pass.joinToString { it.light.name.lowercase() }}" }) {
-                drawRect(track, Offset(0f, size.height / 4), Size(size.width, size.height / 2))
-                pass.forEach { window ->
-                    val left = (Duration.between(start, window.start).toMillis() / span).toFloat().coerceIn(0f, 1f)
-                    val right = (Duration.between(start, window.end).toMillis() / span).toFloat().coerceIn(0f, 1f)
-                    if (right > left) drawRect(if (window.light == PhotoLight.GOLDEN) palette.sun else palette.moon,
-                        Offset(left * size.width, size.height / 4), Size((right - left) * size.width, size.height / 2))
+    val nowFraction = (Duration.between(start, metrics.now).toMillis() / span).toFloat().coerceIn(0f, 1f)
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            listOf(true to "Morning", false to "Evening").forEach { (morning, label) ->
+                val pass = windows.filter { it.isMorning == morning }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.width(60.dp))
+                    Canvas(Modifier.weight(1f).height(18.dp).semantics { contentDescription = "$label photography windows. ${if (pass.isEmpty()) "No complete window" else pass.joinToString { it.light.name.lowercase() }}" }) {
+                        drawRect(track, Offset(0f, size.height / 4), Size(size.width, size.height / 2))
+                        pass.forEach { window ->
+                            val left = (Duration.between(start, window.start).toMillis() / span).toFloat().coerceIn(0f, 1f)
+                            val right = (Duration.between(start, window.end).toMillis() / span).toFloat().coerceIn(0f, 1f)
+                            if (right > left) drawRect(if (window.light == PhotoLight.GOLDEN) palette.sun else palette.moon,
+                                Offset(left * size.width, size.height / 4), Size((right - left) * size.width, size.height / 2))
+                        }
+                    }
                 }
             }
+        }
+        Canvas(Modifier.matchParentSize().testTag("sky_dashboard_photography_now").semantics {
+            contentDescription = "Current time ${SkyDashboardText.time(metrics.now, metrics.now, use24h)} on photography timeline"
+        }) {
+            val left = 68.dp.toPx()
+            val x = left + (size.width - left) * nowFraction
+            drawLine(
+                axisColor,
+                Offset(x, 8.dp.toPx()),
+                Offset(x, size.height),
+                strokeWidth = 1f // One physical pixel, independent of display density.
+            )
         }
     }
     Canvas(Modifier.fillMaxWidth().padding(start = 68.dp).height(24.dp)) {
