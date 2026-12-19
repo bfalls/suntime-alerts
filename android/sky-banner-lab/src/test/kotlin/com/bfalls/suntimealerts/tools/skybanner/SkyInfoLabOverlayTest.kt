@@ -8,6 +8,7 @@ import java.awt.image.BufferedImage
 import java.io.File
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import javax.imageio.ImageIO
 import javax.swing.SwingUtilities
 import kotlin.test.Test
@@ -83,7 +84,7 @@ class SkyInfoLabOverlayTest {
                 panel.setSize(860, 220)
                 panel.state = PreviewState(time, coordinate)
                 assertEquals(220, panel.preferredSize.height)
-                assertEquals(SkyInfoMessages.forMetrics(panel.metrics!!).joinToString(". ") { it.text }, panel.accessibleContext.accessibleDescription)
+                assertEquals("Sky view facing south. " + SkyInfoMessages.forMetrics(panel.metrics!!).joinToString(". ") { it.text }, panel.accessibleContext.accessibleDescription)
                 val image = BufferedImage(860, 220, BufferedImage.TYPE_INT_ARGB)
                 image.createGraphics().let { graphics -> panel.paint(graphics); graphics.dispose() }
                 ImageIO.write(image, "png", File(output, "lab-$name.png"))
@@ -95,6 +96,18 @@ class SkyInfoLabOverlayTest {
                 assertTrue(image.getRGB(0, 0, 860, 220, null, 0, 860).zip(noCircle.getRGB(0, 0, 860, 220, null, 0, 860).toList()).any { it.first != it.second })
                 ImageIO.write(noCircle, "png", File(output, "lab-$name-no-circle.png"))
             }
+        }
+    }
+
+    @Test
+    fun `preview reports both directions at the same tropical location`() {
+        SwingUtilities.invokeAndWait {
+            val panel = SkyBannerPanel()
+            val location = Coordinate(-5.0, 0.0)
+            panel.state = PreviewState(ZonedDateTime.parse("2026-06-21T12:00:00Z"), location)
+            assertTrue(panel.accessibleContext.accessibleDescription.startsWith("Sky view facing north."))
+            panel.state = PreviewState(ZonedDateTime.parse("2026-12-21T12:00:00Z"), location)
+            assertTrue(panel.accessibleContext.accessibleDescription.startsWith("Sky view facing south."))
         }
     }
 }

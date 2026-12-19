@@ -63,7 +63,6 @@ import kotlin.math.sin
 internal data class PreviewState(
     val now: ZonedDateTime,
     val coordinate: Coordinate,
-    val skyFacingMode: SkyFacingMode = SkyFacingMode.SOUTH_FACING,
     val softMoonEdgeEnabled: Boolean = true,
     val moonBrightnessAdjustment: Float = 0f,
     val visualTuning: VisualTuning = VisualTuning(),
@@ -160,8 +159,8 @@ private class SkyBannerLabFrame : JFrame("Suntime Alerts Sky Banner Lab") {
         addRow(1, "Adjust date", buildDateTimeNudgeControls("Year", "Month", "Day"))
         addRow(2, "Adjust time", buildDateTimeNudgeControls("Hour", "Minute"))
         addRow(3, "Time Zone", zoneField)
-        addRow(4, "Latitude", latitudeField)
-        addRow(5, "Longitude", longitudeField)
+        addRow(4, "Latitude", buildCoordinateControls(latitudeField, CoordinateAxis.LATITUDE, ::refreshPreview))
+        addRow(5, "Longitude", buildCoordinateControls(longitudeField, CoordinateAxis.LONGITUDE, ::refreshPreview))
         addRow(6, "Moon", softMoonEdgeCheckbox)
         addRow(7, "Brightness", buildMoonBrightnessControls())
         addRow(8, "Cloud patches", buildPercentSlider(cloudPatchesSlider))
@@ -219,8 +218,8 @@ private class SkyBannerLabFrame : JFrame("Suntime Alerts Sky Banner Lab") {
     private fun refreshPreview() {
         runCatching {
             val coordinate = Coordinate(
-                latitude = latitudeField.text.trim().toDouble(),
-                longitude = longitudeField.text.trim().toDouble()
+                latitude = CoordinateAxis.LATITUDE.read(latitudeField.text),
+                longitude = CoordinateAxis.LONGITUDE.read(longitudeField.text)
             )
             val zoneId = selectedZoneId()
             val selectedInstant = Instant.ofEpochMilli((dateTimeSpinner.value as Date).time)
@@ -291,37 +290,6 @@ private class SkyBannerLabFrame : JFrame("Suntime Alerts Sky Banner Lab") {
         }
     }
 
-    private fun repeatingButton(label: String, repeatMs: Int = 300, action: () -> Unit): JButton {
-        return JButton(label).apply {
-            var repeatTimer: Timer? = null
-
-            fun stopRepeating() {
-                repeatTimer?.stop()
-                repeatTimer = null
-            }
-
-            addMouseListener(object : MouseAdapter() {
-                override fun mousePressed(event: MouseEvent) {
-                    if (!isEnabled || !SwingUtilities.isLeftMouseButton(event)) return
-                    action()
-                    stopRepeating()
-                    repeatTimer = Timer(repeatMs) { action() }.apply {
-                        initialDelay = 300
-                        start()
-                    }
-                }
-
-                override fun mouseReleased(event: MouseEvent) {
-                    stopRepeating()
-                }
-
-                override fun mouseExited(event: MouseEvent) {
-                    stopRepeating()
-                }
-            })
-        }
-    }
-
     private fun adjustMoonBrightness(delta: Float) {
         moonBrightnessAdjustment = (moonBrightnessAdjustment + delta).coerceIn(-0.5f, 1.0f)
         updateMoonBrightnessLabel()
@@ -360,6 +328,24 @@ private class SkyBannerLabFrame : JFrame("Suntime Alerts Sky Banner Lab") {
     }
 }
 
+internal fun repeatingButton(label: String, repeatMs: Int = 300, action: () -> Unit): JButton {
+    return JButton(label).apply {
+        val repeatTimer = Timer(repeatMs) { action() }.apply { initialDelay = 300 }
+        var wasPressed = false
+        model.addChangeListener {
+            val held = model.isPressed && model.isArmed && model.isEnabled
+            val justPressed = held && !wasPressed
+            wasPressed = model.isPressed
+            if (justPressed) {
+                repeatTimer.start()
+                action()
+            } else if (!held) {
+                repeatTimer.stop()
+            }
+        }
+    }
+}
+
 internal class SkyBannerPanel : JPanel() {
     private val infoCalculator = SkyInfoCalculator()
     private val infoOverlay = SkyInfoLabOverlay()
@@ -372,7 +358,8 @@ internal class SkyBannerPanel : JPanel() {
             metrics = value?.let { infoCalculator.calculate(it.now, it.coordinate) }
             metrics?.let { infoOverlay.update(it, System.nanoTime() / 1_000_000) }
             getAccessibleContext().accessibleDescription = metrics?.let {
-                com.bfalls.suntimealerts.alarm.presentation.ui.SkyInfoMessages.forMetrics(it).joinToString(". ") { message -> message.text }
+                "Sky view facing ${it.today.skyFacingMode.directionName}. " +
+                    com.bfalls.suntimealerts.alarm.presentation.ui.SkyInfoMessages.forMetrics(it).joinToString(". ") { message -> message.text }
             }
             repaint()
         }
@@ -441,7 +428,7 @@ internal class SkyBannerPanel : JPanel() {
             horizonY = horizonY,
             arcHeight = sunArcHeight,
             horizontalPadding = horizontalPadding,
-            skyFacingMode = previewState.skyFacingMode
+            skyFacingMode = sunTimes.skyFacingMode
         )
         val moonPosition = MoonArcPositionCalculator.computeMoonXY(
             now = previewState.now,
@@ -451,7 +438,7 @@ internal class SkyBannerPanel : JPanel() {
             horizonY = horizonY,
             arcHeight = moonArcHeight,
             horizontalPadding = horizontalPadding,
-            skyFacingMode = previewState.skyFacingMode
+            skyFacingMode = sunTimes.skyFacingMode
         )
         val hasSunTimes = sunTimes.sunrise != null && sunTimes.sunset != null
         val sunAltitudeDeg = infoMetrics.sunPosition.altitudeDeg
@@ -526,8 +513,31 @@ internal class SkyBannerPanel : JPanel() {
             16,
             42
         )
+        drawSkyFacingIndicator(g, sunTimes.skyFacingMode)
         infoOverlay.paint(g, this.width, this.height, previewState.infoIconCircleEnabled, System.nanoTime() / 1_000_000)
         g.dispose()
+    }
+
+    private fun drawSkyFacingIndicator(g: Graphics2D, mode: SkyFacingMode) {
+        val x = width - 28
+        val y = 26
+        g.color = Color.BLACK.withAlpha(0.48f)
+        g.fillOval(x - 14, y - 14, 28, 28)
+        g.color = Color.WHITE.withAlpha(0.50f)
+        g.drawOval(x - 11, y - 11, 22, 22)
+        val needle = Path2D.Float().apply {
+            moveTo(x - 7f, y + 7f)
+            lineTo(x - 3f, y - 3f)
+            lineTo(x + 7f, y - 7f)
+            lineTo(x + 3f, y + 3f)
+            closePath()
+        }
+        g.fill(needle)
+        g.color = Color.WHITE
+        g.font = Font("SansSerif", Font.BOLD, 12)
+        val fontMetrics = g.fontMetrics
+        g.drawString(mode.compassLetter, x - fontMetrics.stringWidth(mode.compassLetter) / 2,
+            y + (fontMetrics.ascent - fontMetrics.descent) / 2)
     }
 
     private fun drawBackground(

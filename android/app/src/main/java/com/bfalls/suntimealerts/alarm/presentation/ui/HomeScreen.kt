@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Feedback
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -104,6 +105,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -1173,6 +1175,7 @@ private fun SkyTopBar(
     skyInfoMetrics: SkyInfoMetrics?,
     onOpenAdvancedInfo: ((SkyInfoMetrics) -> Unit)?
 ) {
+    val skyFacingMode = skyInfoMetrics?.today?.skyFacingMode
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1192,6 +1195,7 @@ private fun SkyTopBar(
             sunTimesResolved = sunTimesResolved,
             now = now,
             skyBodySize = skyBodySize,
+            skyFacingMode = skyFacingMode ?: SkyFacingMode.SOUTH_FACING,
             sunAltitudeDeg = skyInfoMetrics?.sunPosition?.altitudeDeg,
             modifier = Modifier
                 .matchParentSize()
@@ -1206,6 +1210,7 @@ private fun SkyTopBar(
                 actionIconContentColor = Color.White
             ),
             actions = {
+                skyFacingMode?.let { SkyFacingIndicator(it) }
                 IconButton(onClick = onOpenSettings) {
                     Icon(Icons.Filled.Settings, contentDescription = "Settings")
                 }
@@ -1218,6 +1223,31 @@ private fun SkyTopBar(
                 onOpenAdvancedInfo = onOpenAdvancedInfo
             )
         }
+    }
+}
+
+@Composable
+private fun SkyFacingIndicator(mode: SkyFacingMode) {
+    Box(
+        modifier = Modifier
+            .padding(end = 4.dp)
+            .size(28.dp)
+            .background(Color.Black.copy(alpha = 0.48f), CircleShape)
+            .clearAndSetSemantics { contentDescription = "Sky view facing ${mode.directionName}" },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Explore,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.50f),
+            modifier = Modifier.size(26.dp)
+        )
+        Text(
+            text = mode.compassLetter,
+            color = Color.White,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
 
@@ -1235,10 +1265,10 @@ private fun SkyAppBarBackground(
     sunTimesResolved: Boolean,
     now: ZonedDateTime,
     skyBodySize: SkyBodySize,
+    skyFacingMode: SkyFacingMode,
     modifier: Modifier = Modifier,
     sunAltitudeDeg: Double? = null
 ) {
-    val skyFacingMode = SkyFacingMode.SOUTH_FACING
     val hasSunTimes = sunTimesResolved && sunrise != null && sunset != null
     val moonWindowComplete = coordinateUsed != null && moonRise != null && moonSet != null && moonRise.isBefore(moonSet)
     val moonIsAboveHorizon = moonWindowComplete && !now.isBefore(moonRise) && !now.isAfter(moonSet)

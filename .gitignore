@@ -61,3 +61,8 @@ fastlane/test_output
 # Local Android release review artifacts
 android/*-android-review.zip
 android/app/release/
+/adb-screenshots/
+/android/dashboard.png
+/android/moon-phase.png
+/android/photography.png
+/android/screenshot-nextdoor-*.png

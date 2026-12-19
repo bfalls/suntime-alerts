@@ -32,9 +32,9 @@ enum class SkyBodySize {
     LARGE
 }
 
-enum class SkyFacingMode {
-    SOUTH_FACING,
-    NORTH_FACING
+enum class SkyFacingMode(val compassLetter: String, val directionName: String) {
+    SOUTH_FACING("S", "south"),
+    NORTH_FACING("N", "north")
 }
 
 data class UserSettings(

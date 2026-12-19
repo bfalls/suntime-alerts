@@ -1,6 +1,7 @@
 package com.bfalls.suntimealerts.alarm.domain.service
 
 import com.bfalls.suntimealerts.alarm.domain.model.Coordinate
+import com.bfalls.suntimealerts.alarm.domain.model.SkyFacingMode
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -29,7 +30,8 @@ data class SolarDayInfo(
     val sunriseAzimuthDeg: Double? = null,
     val sunsetAzimuthDeg: Double? = null,
     val lightSegments: List<SkyLightSegment> = emptyList(),
-    val twilightWindows: List<TwilightWindow> = emptyList()
+    val twilightWindows: List<TwilightWindow> = emptyList(),
+    val skyFacingMode: SkyFacingMode = SkyFacingMode.SOUTH_FACING
 )
 
 enum class PhotoLight { GOLDEN, BLUE }
@@ -218,11 +220,15 @@ class SkyInfoCalculator(private val sunTimesCalculator: SunTimesCalculator = Sun
                 }
             }
         }
+        // At upper transit the Sun is north when its declination exceeds the observer's latitude.
+        // A civil day without a transit uses clock noon as an estimate of the day's declination.
+        val noonDeclination = SunTimesCalculator.sunDeclinationDeg(solarNoon?.time ?: date.atTime(12, 0).atZone(zone))
+        val skyFacingMode = if (noonDeclination > coordinate.latitude) SkyFacingMode.NORTH_FACING else SkyFacingMode.SOUTH_FACING
         return SolarDayInfo(date, sunTimes.sunrise, sunTimes.sunset, orderedCrossings, daylight,
             solarNoon, solarMidnight,
             sunTimes.sunrise?.let { SunTimesCalculator.sunAltAz(it, coordinate.latitude, coordinate.longitude).azimuthDeg },
             sunTimes.sunset?.let { SunTimesCalculator.sunAltAz(it, coordinate.latitude, coordinate.longitude).azimuthDeg },
-            segments, twilightWindows)
+            segments, twilightWindows, skyFacingMode)
     }
 
     private fun findTransit(start: ZonedDateTime, end: ZonedDateTime, coordinate: Coordinate, target: Double): SolarTransit {

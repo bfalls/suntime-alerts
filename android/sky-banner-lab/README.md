@@ -18,8 +18,13 @@ Use the controls to set:
 
 - date/time
 - time zone
-- latitude
-- longitude
+- latitude, with North and South buttons or Up and Down when the field is focused
+- longitude, with West and East buttons
+
+The direction controls move one degree at a time and refresh the preview immediately.
+Hold a direction button to repeat the step until you release it.
+Latitude stops at the poles, and longitude wraps across the 180-degree meridian.
+To enter exact coordinates, type them into the fields and press Enter.
 
 The preview renders only the sky banner so you can manually inspect future dates such as tomorrow.
 
@@ -44,7 +49,10 @@ Moon phase orientation also uses the shared `MoonPhaseMask` calculation. Its
 lighting direction is measured in the upright viewing plane centered on the Moon,
 equivalent to the bright-limb angle adjusted for the observer's parallactic angle
 ([orientation reference](https://github.com/mourner/suncalc#moon-illumination)).
-The banner's north/south facing mode controls arc placement independently.
+The compass badge shows the banner's facing direction, which controls arc placement.
+The lab uses the same solar-noon rule as Android Home. To see it switch direction,
+set latitude `-5`, longitude `0`, and time zone `UTC`. At 12:00 on June 21, 2026,
+the badge shows `N`. At 12:00 on December 21, 2026, it shows `S`.
 
 For the orientation regression, select October 4, 2026, 15:01, `America/Boise`,
 latitude `43.61211`, longitude `-116.39151`. The terminator axis runs approximately

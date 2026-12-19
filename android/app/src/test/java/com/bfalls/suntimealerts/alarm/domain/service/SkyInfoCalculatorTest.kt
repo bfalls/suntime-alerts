@@ -1,6 +1,7 @@
 package com.bfalls.suntimealerts.alarm.domain.service
 
 import com.bfalls.suntimealerts.alarm.domain.model.Coordinate
+import com.bfalls.suntimealerts.alarm.domain.model.SkyFacingMode
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Duration
@@ -63,10 +64,33 @@ class SkyInfoCalculatorTest {
     }
 
     @Test
+    fun `sky facing can change with the season in the tropics and is stable within each day`() {
+        val calculator = SkyInfoCalculator()
+        val tropicalLocation = Coordinate(-5.0, 0.0)
+        val june = ZonedDateTime.parse("2026-06-21T00:00:00Z")
+        val december = ZonedDateTime.parse("2026-12-21T00:00:00Z")
+        assertEquals(SkyFacingMode.NORTH_FACING, calculator.calculate(june, tropicalLocation).today.skyFacingMode)
+        assertEquals(SkyFacingMode.NORTH_FACING, calculator.calculate(june.plusHours(23), tropicalLocation).today.skyFacingMode)
+        assertEquals(SkyFacingMode.SOUTH_FACING, calculator.calculate(december, tropicalLocation).today.skyFacingMode)
+        assertEquals(SkyFacingMode.SOUTH_FACING, calculator.calculate(june.withZoneSameInstant(zone), coordinate).today.skyFacingMode)
+        assertEquals(SkyFacingMode.SOUTH_FACING, calculator.calculate(december.withZoneSameInstant(zone), coordinate).today.skyFacingMode)
+    }
+
+    @Test
+    fun `sky facing uses transit declination when the Sun crosses the observer latitude after clock noon`() {
+        val calculator = SkyInfoCalculator()
+        val clockNoon = date.atTime(12, 0).atZone(zone)
+        val transit = calculator.calculate(clockNoon, coordinate).today.solarNoon!!.time
+        val latitude = (SunTimesCalculator.sunDeclinationDeg(clockNoon) + SunTimesCalculator.sunDeclinationDeg(transit)) / 2
+        assertEquals(SkyFacingMode.SOUTH_FACING, calculator.calculate(clockNoon, Coordinate(latitude, coordinate.longitude)).today.skyFacingMode)
+    }
+
+    @Test
     fun `polar dashboard retains transit and all day light without invented windows`() {
         val calculator = SkyInfoCalculator()
         val summer = calculator.calculate(ZonedDateTime.parse("2026-06-21T12:00:00Z"), Coordinate(85.0, 0.0))
         assertNotNull(summer.today.solarNoon)
+        assertEquals(SkyFacingMode.SOUTH_FACING, summer.today.skyFacingMode)
         assertNotNull(summer.today.solarMidnight)
         assertNull(summer.today.sunriseAzimuthDeg)
         assertNull(summer.today.sunsetAzimuthDeg)
